@@ -1,0 +1,15 @@
+dora-rs==1.0.1
+dora-rs-cli==1.0.1
+forge-tool[dora]==2.0.1
+forge-msgs==2.1.0
+forge-common==2.1.0
+fastapi>=0.141.1,<1
+uvicorn[standard]>=0.30,<1
+click>=8.3.3,<9
+opencv-python-headless>=4.10,<5
+pillow>=13,<14
+pyyaml>=6,<7
+sherpa-onnx>=1.12.35,<3
+httpx>=0.28,<1
+websockets>=15,<18
+python-socks[asyncio]>=2.7,<4

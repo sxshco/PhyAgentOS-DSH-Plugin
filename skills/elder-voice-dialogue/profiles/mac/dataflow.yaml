@@ -1,0 +1,25 @@
+nodes:
+  - id: gateway
+    path: ${PAOS_SKILL_ROOT}/support/run
+    args: gateway
+    inputs:
+      voice_response: speech-text/tool_out
+      tick: dora/timer/millis/20
+    outputs: [voice_request]
+  - id: speech-text
+    path: ${PAOS_SKILL_ROOT}/support/run
+    args: speech
+    inputs:
+      tool_in: gateway/voice_request
+      capture: audio-device/capture
+      device_event: audio-device/device_event
+      tick: dora/timer/millis/20
+    outputs: [tool_out, device_control, playback]
+  - id: audio-device
+    path: ${PAOS_SKILL_ROOT}/support/run
+    args: device
+    inputs:
+      control: speech-text/device_control
+      playback: speech-text/playback
+      tick: dora/timer/millis/10
+    outputs: [device_event, capture]

@@ -1,0 +1,14 @@
+#!/bin/sh
+set -eu
+root=${PAOS_SKILL_ROOT:?Forge skill root required}
+base=${ELDER_VOICE_SUPPORT:-${DSH_FORGE_HOME:-${DSH_HOME:-$HOME/.dsh}/forge}/support/elder-voice}
+export ELDER_VOICE_SUPPORT="$base"
+export PYTHONDONTWRITEBYTECODE=1
+unset DEEPSEEK_API_KEY
+if [ "$1" != speech ]; then unset DASHSCOPE_API_KEY DASHSCOPE_CREDENTIAL_FILE ELDER_VOICE_TOKEN; fi
+case "$1" in
+  gateway) exec "$base/venv/bin/python" "$base/gateway/main.py" --config "$root/profiles/mac/gateway.yaml" ;;
+  speech) exec "$base/venv/bin/python" "$root/nodes/speech_text.py" ;;
+  device) exec "$base/venv/bin/python" "$root/nodes/audio_device.py" ;;
+esac
+exit 2

@@ -35,7 +35,8 @@ test('reports a healthy machine and writes a JSON report under runtime/reports',
   const report = await checkEnvironment({ home, dora, dora1, offline: true, skills: [] })
 
   assert.equal(report.ok, true)
-  assert.equal(checkOf(report, 'platform').status, 'pass')
+  const referencePlatform = process.platform === 'linux' && process.arch === 'x64'
+  assert.equal(checkOf(report, 'platform').status, referencePlatform ? 'pass' : 'warn')
   assert.equal(checkOf(report, 'node').status, 'pass')
   assert.equal(checkOf(report, 'dora').status, 'pass')
   assert.match(checkOf(report, 'dora').detail, /dora-cli 0\.4\.1/)

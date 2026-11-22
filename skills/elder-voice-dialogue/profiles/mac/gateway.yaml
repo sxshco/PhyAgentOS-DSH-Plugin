@@ -1,0 +1,42 @@
+host: 127.0.0.1
+port: 19237
+readiness:
+  require_proprio_state: false
+  require_images: false
+tools:
+  enabled: true
+  invoke_timeout_ms: 20000
+  retention_sec: 15
+  providers:
+    - endpoint_id: voice.dialogue
+      input_id: voice_response
+      output_id: voice_request
+  specs:
+    - tool_id: voice.start
+      implementation_id: mac.voice
+      endpoint_id: voice.dialogue
+      operation: start
+      semantics: action
+      description: Open the Mac audio device for this voice session.
+      input_schema: {"type":"object","additionalProperties":false,"required":["session","backend"],"properties":{"session":{"type":"string","minLength":16,"maxLength":128},"backend":{"type":"string","enum":["selfhost","bailian"]}}}
+    - tool_id: voice.read_events
+      implementation_id: mac.voice
+      endpoint_id: voice.dialogue
+      operation: read_events
+      semantics: query
+      description: Read retained voice events after the cursor.
+      input_schema: {"type":"object","additionalProperties":false,"required":["session","after"],"properties":{"session":{"type":"string","minLength":16,"maxLength":128},"after":{"type":"integer","minimum":0}}}
+    - tool_id: voice.speak
+      implementation_id: mac.voice
+      endpoint_id: voice.dialogue
+      operation: speak
+      semantics: action
+      description: Enqueue a numbered reply sentence for streaming playback.
+      input_schema: {"type":"object","additionalProperties":false,"required":["session","turn","sentence","text","language"],"properties":{"session":{"type":"string","minLength":16,"maxLength":128},"turn":{"type":"integer","minimum":1},"sentence":{"type":"integer","minimum":1},"text":{"type":"string","minLength":1,"maxLength":2000},"language":{"type":"string","enum":["zh","yue"]}}}
+    - tool_id: voice.stop
+      implementation_id: mac.voice
+      endpoint_id: voice.dialogue
+      operation: stop
+      semantics: action
+      description: Close the session and release the Mac audio device.
+      input_schema: {"type":"object","additionalProperties":false,"required":["session"],"properties":{"session":{"type":"string","minLength":16,"maxLength":128}}}

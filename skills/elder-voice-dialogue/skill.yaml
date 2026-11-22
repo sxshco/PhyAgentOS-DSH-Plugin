@@ -1,0 +1,15 @@
+manifest_version: 2
+forge_version: "2"
+name: elder-voice-dialogue
+version: 0.1.0
+description: Mac 上的普通话与粤语情感陪伴，支持连续对话和开口打断。
+skill_document: SKILL.md
+gateway_url: http://127.0.0.1:19237
+required_tools: [voice.start, voice.read_events, voice.speak, voice.stop]
+profiles:
+  mac:
+    dataflow: profiles/mac/dataflow.yaml
+    required_assets: [profiles/mac/gateway.yaml, nodes/audio_device.py, nodes/speech_text.py]
+    required_binaries: []
+    required_environment: []
+    environment: {}
