@@ -36,7 +36,10 @@ def main():
     deadline = monotonic() + 55
     try:
         while monotonic() < deadline:
-            msg = inbox.get(timeout=5)
+            try:
+                msg = inbox.get(timeout=min(1, max(0.01, deadline - monotonic())))
+            except queue.Empty:
+                continue
             if msg is None:
                 raise RuntimeError("audio process ended")
             if msg["type"] == "ready":
