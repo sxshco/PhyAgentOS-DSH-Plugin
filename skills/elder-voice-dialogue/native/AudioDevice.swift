@@ -45,6 +45,32 @@ guard source.sampleRate > 0, source.channelCount > 0,
       let playFormat = AVAudioFormat(standardFormatWithSampleRate: 24000, channels: 1),
       let converter = AVAudioConverter(from: source, to: micFormat)
 else { fail("请检查 Mac 的默认音频输入和输出设备。") }
+// VoiceProcessingIO can expose the near-end stream with a discrete multichannel
+// layout. Core Audio's default layout-to-mono matrix can contain only zeros.
+converter.channelMap = [0]
+if CommandLine.arguments.contains("--check-converter") {
+    guard let signal = AVAudioPCMBuffer(pcmFormat: source, frameCapacity: 4800),
+          let samples = signal.floatChannelData,
+          let output = AVAudioPCMBuffer(pcmFormat: micFormat, frameCapacity: 2048)
+    else { fail("无法建立转换器测试音频") }
+    signal.frameLength = signal.frameCapacity
+    for channel in 0..<Int(source.channelCount) {
+        for n in 0..<Int(signal.frameLength) {
+            samples[channel][n * signal.stride] = channel == 0 ? 0.1 * sinf(Float(n) * 0.025) : 0
+        }
+    }
+    var supplied = false
+    var error: NSError?
+    _ = converter.convert(to: output, error: &error) { _, status in
+        if supplied { status.pointee = .noDataNow; return nil }
+        supplied = true; status.pointee = .haveData; return signal
+    }
+    guard error == nil, let mono = output.int16ChannelData,
+          (0..<Int(output.frameLength)).contains(where: { abs(Int(mono[0][$0])) > 1000 })
+    else { fail("近端声道在转换后静音") }
+    emit(["channels": Int(source.channelCount), "frames": Int(output.frameLength), "nearEnd": true])
+    exit(0)
+}
 engine.attach(player)
 engine.attach(pace)
 engine.connect(player, to: pace, format: playFormat)

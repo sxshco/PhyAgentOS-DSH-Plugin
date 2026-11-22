@@ -17,4 +17,5 @@ swiftc -O "$root/native/AudioDevice.swift" -Xlinker -sectcreate -Xlinker __TEXT 
 mv "$base/audio-device.new" "$base/audio-device"
 if [ ! -e "$forge_home/support/bin/dora1" ]; then ln -s "$base/venv/bin/dora" "$forge_home/support/bin/dora1"; fi
 "$base/audio-device" --authorize
+"$base/audio-device" --check-converter
 "$base/audio-device" --probe

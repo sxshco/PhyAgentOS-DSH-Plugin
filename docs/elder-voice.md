@@ -8,11 +8,11 @@
 
 准备 Apple Silicon Mac、Xcode Command Line Tools、uv、Node.js 24.9 或更新版本、pnpm 和 DSH Web。此版本使用 DSH `0.2.2-rc.1` 与 `@x-era/dsh-forge@0.2.0` 实测。在 DSH 里先选好一个能正常文字对话的模型。正式使用沿用该会话选择的提供方和模型。
 
-**从发布包安装。** 从发布页下载 `dsh-elder-voice-dialogue-0.1.0.tgz`、`elder-voice-dialogue-0.1.0.tar.gz` 和 `SHA256SUMS`，在下载目录执行下列命令。[发布包](https://github.com/sxshco/PhyAgentOS-DSH-Plugin/releases/tag/elder-voice-v0.1.0)
+**从发布包安装。** 从发布页下载 `dsh-elder-voice-dialogue-0.1.1.tgz`、`elder-voice-dialogue-0.1.1.tar.gz` 和 `SHA256SUMS`，在下载目录执行下列命令。[发布包](https://github.com/sxshco/PhyAgentOS-DSH-Plugin/releases/tag/elder-voice-v0.1.1)
 
 ```sh
 shasum -a 256 -c SHA256SUMS
-dsh plugin --profile web add @x-era/dsh-forge@0.2.0 "$PWD/dsh-elder-voice-dialogue-0.1.0.tgz"
+dsh plugin --profile web add @x-era/dsh-forge@0.2.0 "$PWD/dsh-elder-voice-dialogue-0.1.1.tgz"
 dsh web
 ```
 
@@ -29,7 +29,7 @@ sh "$voice_forge_home/skills/elder-voice-dialogue/support/setup.sh"
 pnpm install --frozen-lockfile
 pnpm build
 node scripts/elder-voice.mjs install
-dsh plugin --profile web add @x-era/dsh-forge@0.2.0 "$PWD/dist/elder-voice/dsh-elder-voice-dialogue-0.1.0.tgz"
+dsh plugin --profile web add @x-era/dsh-forge@0.2.0 "$PWD/dist/elder-voice/dsh-elder-voice-dialogue-0.1.1.tgz"
 ```
 
 Mac 准备脚本建立 Python 3.12 虚拟环境、安装 Dora 1.0.1、检出固定版本的官方 Gateway、核验 Silero VAD、编译 Swift 音频进程，再输出当前设备和麦克风授权状态。运行资源默认位于 Forge 的 `support/elder-voice`。「局域网语音」和「百炼语音」共用这套 Mac 环境。Gateway 使用 Mac 回环端口 19237。
