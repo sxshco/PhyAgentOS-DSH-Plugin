@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { VoiceTurns } from '../voice-plugin/turns.js'
+import { ensureVoiceRuntime } from '../voice-plugin/runtime.js'
 
 function fixture() {
   const spoken = [], prompts = [], cancelled = []
@@ -52,4 +53,19 @@ test('committed reply without punctuation is flushed exactly once', async () => 
   voice.stream({type:'end',attemptId:'a',outcome:{eventType:'assistant/message'}})
   await voice.serial
   assert.deepEqual(spoken.map(x=>x.text), ['我听着'])
+})
+
+test('reconciles an externally stopped Dora process before opening the microphone', async () => {
+  const calls = []
+  let registrations = 0
+  await ensureVoiceRuntime(async name => {
+    calls.push(name)
+    if (name === 'forge_runtime_start') return {runtime:{launch:'run', pid:2147483647}}
+    if (name === 'forge_tool_context' && ++registrations === 1) {
+      throw Object.assign(new Error('Gateway unavailable'), {code:'FORGE_GATEWAY_UNREACHABLE'})
+    }
+    return {context:{data:{ready:true}}}
+  }, 'elder-voice-dialogue')
+  assert.deepEqual(calls, ['forge_runtime_start', 'forge_tool_context', 'forge_runtime_stop',
+    'forge_runtime_start', 'forge_tool_context'])
 })

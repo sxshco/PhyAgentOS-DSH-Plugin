@@ -6,7 +6,7 @@
 
 | 项目 | 结果 |
 | --- | --- |
-| 仓库构建、插件与 Forge 回归 | `pnpm test` 99/99 通过。覆盖流式正文过滤、重试去重、语音轮次打断和键盘输入隔离。上游环境测试按运行平台检查 Linux x64 的 pass 与 macOS arm64 的 warn。 |
+| 仓库构建、插件与 Forge 回归 | `pnpm test` 100/100 通过。覆盖流式正文过滤、重试去重、语音轮次打断和键盘输入隔离。额外使用真实 Gateway 验证在外部 CLI 停止 dataflow 后，同一宿主能重新启动已退出的进程。上游环境测试按运行平台检查 Linux x64 的 pass 与 macOS arm64 的 warn。 |
 | 节点回归 | 5/5 通过。覆盖句首补齐、停顿、语言继承、显式切换、变速、Forge AudioChunk、旧音频丢弃、乱序识别、游标重读和并发释放。 |
 | 发布包安装 | 技能通过 Forge 安装接口导入。全新 DSH Web 配置从 npm tarball 完成安装，生成的配置中同时出现 `forge-skill` 和 `elder-voice-dialogue`。 |
 | Mac 官方运行时 | Dora CLI 1.0.1 启动上游 Gateway、speech-text、audio-device。真实 DSH 控件经 `forge_tool_call` 完成 start、read_events、speak、stop；动作以 Gateway invocation 结果确认。 |

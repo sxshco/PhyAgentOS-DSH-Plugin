@@ -3,6 +3,7 @@ import { setTimeout as delay } from 'node:timers/promises'
 import { createUserMessage } from '@deepseek-ai/dsh-llm'
 import { forgeTools, skill } from './forge.js'
 import { VoiceTurns } from './turns.js'
+import { ensureVoiceRuntime } from './runtime.js'
 
 export const name = 'elder-voice-dialogue'
 export const inject = ['commands', 'tools', 'systemPrompt', 'webServer']
@@ -66,17 +67,7 @@ export function apply(ctx) {
     current = state
     state.opening = (async () => {
       const guide = await state.forge.tool('forge_skill_read', {name: skill})
-      await state.forge.tool('forge_runtime_start', {name: skill, profile: 'mac', mode: 'run'})
-      if (state.ended) return
-      // GET /tools becomes available just before the Dora provider's first lease.
-      const until = Date.now() + 12000
-      while (true) {
-        const check = await state.forge.tool('forge_tool_context', {name: skill, tool_id: 'voice.start'})
-        const detail = check.context?.data ?? check.context
-        if (detail?.ready === true) break
-        if (Date.now() >= until) throw new Error('Forge 语音节点注册超时')
-        await delay(150)
-      }
+      await ensureVoiceRuntime(state.forge.tool, skill)
       if (state.ended) return
       state.started = true
       await state.forge.voice('start', {session: state.session, backend})

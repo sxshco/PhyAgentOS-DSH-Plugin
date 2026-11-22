@@ -13,7 +13,11 @@ export function forgeTools(ctx, agent) {
       id: randomUUID(), arguments: JSON.stringify(args)}] }, pipeline, () => 1)
     const result = batch.results[0]?.result
     if (!result || result.isError) throw new Error(result?.error?.message ?? ('工具调用失败：' + name))
-    if (result.value?.ok === false) throw new Error(result.value.message ?? result.value.error ?? name)
+    if (result.value?.ok === false) {
+      const error = new Error(result.value.message ?? result.value.error ?? name)
+      error.code = result.value.code
+      throw error
+    }
     return result.value
   }
 
