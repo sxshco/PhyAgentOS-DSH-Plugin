@@ -1,35 +1,44 @@
-# 在 Mac 上使用普通话与粤语语音陪伴
+# 在 Mac 上使用多语言语音陪伴
 
 打开 DSH Web 中要继续的会话。在输入框旁选「局域网语音」或「百炼语音」，点「开始陪伴」。显示「收音中」后就可以开口。「思考中」表示转写已经进入当前 Agent，「播报中」表示回复开始送往 Mac。说话可打断播报，点「结束陪伴」释放设备。网页使用 DSH 宿主 Mac 的麦克风和扬声器。
 
-说「讲广东话」或「换普通话」可立即换语言。完整发言的识别结果决定本轮回复语言，「嗯」「好呀」沿用前一轮。「讲慢啲」降低播放速度，「再说一遍」让 Agent 重述上一段。说「想静静坐一会儿」，Agent 简短回应，然后等你再次开口。
+| 语音后端 | 对话语言 | 识别与播报 |
+| --- | --- | --- |
+| 局域网 | 普通话、粤语、英语 | SenseVoiceSmall 与 CosyVoice-300M-SFT，英语默认「英文女」 |
+| 百炼 | 普通话、粤语 | Qwen 实时识别与合成，使用 Cherry、Kiki |
+| 百炼北京 | 闽南语、山东话 | Paraformer 实时识别与 CosyVoice v3 Flash，使用 longanmin_v3、longanhuan_v3 |
+
+选择「自动」开始，用普通话开场。说「换英语」「讲闽南语」「说山东话」或「讲广东话」可在所选后端内切换。说「换回普通话」或 “Switch back to Mandarin” 可切回。明确指定的语言沿用到下次切换，也可在开启前直接选择起始语言。「讲慢啲」降低语速，「再说一遍」让 Agent 重述。请求安静时，Agent 简短回应并等待。
 
 ## 安装
 
 准备 Apple Silicon Mac、Xcode Command Line Tools、uv、Node.js 24.9 或更新版本、pnpm 和 DSH Web。此版本使用 DSH `0.2.2-rc.1` 与 `@x-era/dsh-forge@0.2.0` 实测。在 DSH 里先选好一个能正常文字对话的模型。正式使用沿用该会话选择的提供方和模型。
 
-**从发布包安装。** 从发布页下载 `dsh-elder-voice-dialogue-0.1.1.tgz`、`elder-voice-dialogue-0.1.1.tar.gz` 和 `SHA256SUMS`，在下载目录执行下列命令。[发布包](https://github.com/sxshco/PhyAgentOS-DSH-Plugin/releases/tag/elder-voice-v0.1.1)
+**使用发布包。** 从 0.2.0 发布页下载两个压缩包和 `SHA256SUMS`，在下载目录校验文件并安装 DSH 插件。升级前先结束陪伴并停止旧技能运行时。[0.2.0 安装包](https://github.com/sxshco/PhyAgentOS-DSH-Plugin/releases/tag/elder-voice-v0.2.0)
 
 ```sh
 shasum -a 256 -c SHA256SUMS
-dsh plugin --profile web add @x-era/dsh-forge@0.2.0 "$PWD/dsh-elder-voice-dialogue-0.1.1.tgz"
+dsh plugin --profile web add @x-era/dsh-forge@0.2.0 "$PWD/dsh-elder-voice-dialogue-0.2.0.tgz"
 dsh web
 ```
 
-在 DSH 对话里请 Agent 调用 `forge_skill_install_local`，参数 `path` 填写技能压缩包的绝对路径。然后准备 Mac 运行环境。准备脚本会请求麦克风权限，按 macOS 提示为启动 DSH 的应用授权。
+在 DSH 中调用 `forge_skill_install_local`，将 `path` 设为 `elder-voice-dialogue-0.2.0.tar.gz` 的绝对路径。
 
-```sh
-voice_forge_home="${DSH_FORGE_HOME:-${DSH_HOME:-$HOME/.dsh}/forge}"
-sh "$voice_forge_home/skills/elder-voice-dialogue/support/setup.sh"
-```
-
-**从源码安装。** 在 fork 根目录执行以下命令。安装脚本生成两个发布包，并通过 Forge 的本地安装接口注册技能。随后运行上面的 Mac 环境准备命令。
+**从源码安装。** 也可在本版本的 fork 源码目录生成两个包，直接注册到本机 Forge。
 
 ```sh
 pnpm install --frozen-lockfile
 pnpm build
 node scripts/elder-voice.mjs install
-dsh plugin --profile web add @x-era/dsh-forge@0.2.0 "$PWD/dist/elder-voice/dsh-elder-voice-dialogue-0.1.1.tgz"
+dsh plugin --profile web add @x-era/dsh-forge@0.2.0 "$PWD/dist/elder-voice/dsh-elder-voice-dialogue-0.2.0.tgz"
+```
+
+**准备 Mac 设备。** 完成任一安装方式后，在启动 DSH 的终端准备技能运行环境。
+
+```sh
+voice_forge_home="${DSH_FORGE_HOME:-${DSH_HOME:-$HOME/.dsh}/forge}"
+sh "$voice_forge_home/skills/elder-voice-dialogue/support/setup.sh"
+dsh web
 ```
 
 Mac 准备脚本建立 Python 3.12 虚拟环境、安装 Dora 1.0.1、检出固定版本的官方 Gateway、核验 Silero VAD、编译 Swift 音频进程，再输出当前设备和麦克风授权状态。运行资源默认位于 Forge 的 `support/elder-voice`。「局域网语音」和「百炼语音」共用这套 Mac 环境。Gateway 使用 Mac 回环端口 19237。
@@ -45,7 +54,7 @@ sh gpu-service/setup.sh
 sh gpu-service/serve.sh
 ```
 
-安装脚本建立独立虚拟环境、检出 CosyVoice 及 Matcha-TTS、下载并逐个校验模型。可通过 `HF_ENDPOINT` 选择 Hugging Face 镜像，通过 `ELDER_USE_MODELSCOPE=1` 先从 ModelScope 获取 CosyVoice 权重。自托管识别在服务器 CPU 上执行 DSH 清单中的 SenseVoiceSmall INT8 模型，CosyVoice-300M-SFT 在 CUDA 上用「中文女」和「粤语女」合成。语音服务默认仅监听服务器的回环端口 19238。
+安装脚本建立独立虚拟环境、检出 CosyVoice 及 Matcha-TTS、下载并逐个校验模型。可通过 `HF_ENDPOINT` 选择 Hugging Face 镜像，通过 `ELDER_USE_MODELSCOPE=1` 先从 ModelScope 获取 CosyVoice 权重。自托管识别在服务器 CPU 上执行 DSH 清单中的 SenseVoiceSmall INT8 模型，CosyVoice-300M-SFT 在 CUDA 上用「中文女」「粤语女」「英文女」合成。语音服务默认仅监听服务器的回环端口 19238。
 
 Mac 上打开一个终端建立 SSH 转发，另一个终端启动 DSH。示例中的 `Pro5000` 是验收使用的 SSH 别名。可在两端通过 `ELDER_VOICE_TOKEN` 配置相同的服务令牌。
 
@@ -67,7 +76,7 @@ export DASHSCOPE_CREDENTIAL_FILE="$HOME/path/to/workspace-api-key.csv"
 dsh web
 ```
 
-Mac 的转换节点直接连接 `qwen3-asr-flash-realtime` 和 `qwen3-tts-flash-realtime`。普通话使用 Cherry，粤语使用 Kiki。音频仅流向选中的语音服务，DSH 的对话模型收到转写文本。DSH 按当前会话设置保存对话，设备节点在内存中处理原始 PCM。[百炼 ASR 服务端事件](https://www.alibabacloud.com/help/en/model-studio/qwen-asr-realtime-server-events) · [百炼音色表](https://help.aliyun.com/zh/model-studio/qwen-tts-voice-list)
+普通话与粤语直接连接 `qwen3-asr-flash-realtime` 和 `qwen3-tts-flash-realtime`。北京方言链路通过同一业务空间的 WebSocket inference 接口调用 `paraformer-realtime-v2` 和 `cosyvoice-v3-flash`，山东话音色同时传入方言指令。音频仅流向选中的语音服务，DSH 的对话模型收到转写文本。DSH 按当前会话设置保存对话，设备节点在内存中处理原始 PCM。[Paraformer 识别事件](https://help.aliyun.com/zh/model-studio/paraformer-server-events) · [CosyVoice 合成参数](https://help.aliyun.com/zh/model-studio/cosyvoice-client-events) · [Qwen ASR 服务端事件](https://www.alibabacloud.com/help/en/model-studio/qwen-asr-realtime-server-events) · [百炼音色表](https://help.aliyun.com/zh/model-studio/qwen-tts-voice-list)
 
 ## 会话和节点接口
 
@@ -80,7 +89,7 @@ Mac 的转换节点直接连接 `qwen3-asr-flash-realtime` 和 `qwen3-tts-flash-
 
 | 工具 | 参数 | 结果 |
 | --- | --- | --- |
-| `voice.start` | `session, backend` | 后端及 Mac 设备就绪后返回 `active` |
+| `voice.start` | `session, backend, language?` | 后端及 Mac 设备就绪后返回 `active` |
 | `voice.read_events` | `session, after` | 读取序号大于游标的事件并续租 |
 | `voice.speak` | `session, turn, sentence, text, language` | 本轮句子按序进入合成队列，旧轮和重复句返回 `queued=false` |
 | `voice.stop` | `session` | 确认设备释放，返回 `closed` |

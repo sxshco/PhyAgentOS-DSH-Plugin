@@ -8,6 +8,10 @@ import { ensureVoiceRuntime } from './runtime.js'
 export const name = 'elder-voice-dialogue'
 export const inject = ['commands', 'tools', 'systemPrompt', 'webServer']
 
+const replyStyles = {zh: '普通话', yue: '自然口语粤语', en: '自然、简短的日常英语，每句话都用英语写出',
+  minnan: '自然口语闽南语，可用闽南语常用汉字', shandong: '家常的山东话，按对方的用词和口吻接话'}
+const routes = {selfhost: ['auto', 'zh', 'yue', 'en'], bailian: ['auto', 'zh', 'yue', 'minnan', 'shandong']}
+
 export function apply(ctx) {
   let current
   let last
@@ -56,7 +60,7 @@ export function apply(ctx) {
     }
   }
 
-  async function start(agent, lease, backend) {
+  async function start(agent, lease, backend, language) {
     if (disposed) throw new Error('插件正在关闭')
     if (current) {
       if (current.lease === lease && current.agent === agent) return
@@ -70,7 +74,7 @@ export function apply(ctx) {
       await ensureVoiceRuntime(state.forge.tool, skill)
       if (state.ended) return
       state.started = true
-      await state.forge.voice('start', {session: state.session, backend})
+      await state.forge.voice('start', {session: state.session, backend, language})
       if (state.ended) return
       state.turns = new VoiceTurns({
         submit(text, remember) {
@@ -82,8 +86,9 @@ export function apply(ctx) {
         speak: args => state.forge.voice('speak', {session: state.session, ...args}),
         status: status => { state.status = status },
       })
+      state.turns.language = language === 'auto' ? 'zh' : language
       state.removePrompt = agent.ctx.systemPrompt.section({name: 'elder-voice-dialogue', order: 98, interpolate: false,
-        text: () => guide.content + '\n本轮回复使用' + (state.turns.language === 'yue' ? '自然口语粤语。' : '普通话。')
+        text: () => guide.content + '\n本轮回复使用' + replyStyles[state.turns.language] + '。'
           + (state.turns.emotion ? '\n本轮声音线索（以用户描述为准）：' + state.turns.emotion : '')})
     })()
     try {
@@ -100,10 +105,10 @@ export function apply(ctx) {
   ctx.effect(() => ctx.commands.register({ name: 'elder-voice', recordInput: false,
     description: '开启或结束当前会话的 Mac 语音陪伴',
     handler: async ({agent, rawInput}) => {
-      const [verb, lease, backend] = rawInput.trim().split(/\s+/)
+      const [verb, lease, backend, language = 'auto'] = rawInput.trim().split(/\s+/)
       try {
         if (!/^[a-f0-9]{32}$/.test(lease)) throw new Error('请通过会话中的「开始陪伴」控制设备')
-        if (verb === 'start' && ['selfhost', 'bailian'].includes(backend)) await start(agent, lease, backend)
+        if (verb === 'start' && Object.hasOwn(routes, backend) && routes[backend].includes(language)) await start(agent, lease, backend, language)
         else if (verb === 'stop' && current?.lease === lease && current.agent === agent) await stop(current)
         else throw new Error('语音会话或操作无效')
         return {kind: 'success', text: verb === 'start' ? '语音陪伴已开启' : '语音陪伴已结束'}

@@ -1,4 +1,17 @@
 /** Bridge one claimed DSH user message to one numbered stream of audible sentences. */
+function sentenceEnd(text, final) {
+  for (const match of text.matchAll(/[。！？!?；;\n]|\.+/gu)) {
+    const end = match.index + match[0].length
+    if (!match[0].startsWith('.')) return end
+    // Wait for the next character to distinguish a sentence from a decimal or a domain.
+    if (end === text.length && !final) continue
+    if (end < text.length && !/[\s"'”’)]/u.test(text[end])) continue
+    if (/(?:\b(?:Mr|Mrs|Ms|Dr|Prof|St|e\.g|i\.e)|\b[A-Z])\.$/u.test(text.slice(0,end))) continue
+    return end
+  }
+  return 0
+}
+
 export class VoiceTurns {
   constructor({ submit, cancel, speak, status }) {
     Object.assign(this, { submit, cancel, speak, status })
@@ -63,9 +76,9 @@ export class VoiceTurns {
 
   flush(final) {
     while (this.buffer) {
-      const boundary = this.buffer.search(/[。！？!?；;\n]/u)
-      if (boundary < 0 && !final && this.buffer.length < 200) return
-      const size = boundary >= 0 ? boundary + 1 : Math.min(this.buffer.length, 200)
+      const boundary = sentenceEnd(this.buffer, final)
+      if (!boundary && !final && this.buffer.length < 200) return
+      const size = boundary || Math.min(this.buffer.length, 200)
       const raw = this.buffer.slice(0, size)
       this.buffer = this.buffer.slice(size)
       const pieces = raw.split('\x60\x60\x60')

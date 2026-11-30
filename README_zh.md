@@ -2,7 +2,7 @@
 
 # PhyAgentOS-DSH-Plugin
 
-本 fork 提供普通话和粤语语音陪伴。在 DSH 当前会话里点一次「开始陪伴」，即可连续说话、听取回答，并在播报时插话。[部署与使用](docs/elder-voice.md) · [验收记录](docs/elder-voice-acceptance.md)
+本 fork 提供普通话、粤语、闽南语、山东话和英语语音陪伴。在 DSH 当前会话里点一次「开始陪伴」，即可连续说话、听取回答，并在播报时插话。[部署与使用](docs/elder-voice.md) · [验收记录](docs/elder-voice-acceptance.md)
 
 DeepSeek Harness（DSH）插件与工具集，用于安装、运行和管理 [Forge](https://github.com/PhyAgentOS/forge) skill：Dora dataflow、节点制品和 Gateway Tool API 的组合。
 

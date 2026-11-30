@@ -2,7 +2,7 @@ English | [中文](https://github.com/PhyAgentOS/PhyAgentOS-DSH-Plugin/blob/main
 
 # PhyAgentOS-DSH-Plugin
 
-This fork adds continuous Mandarin and Cantonese voice conversations to the current DSH Web session, with Mac audio processing and streaming replies. [Deployment guide (中文)](docs/elder-voice.md) · [Acceptance results (中文)](docs/elder-voice-acceptance.md)
+This fork adds continuous voice conversations in Mandarin, Cantonese, Hokkien, Shandong dialect and English to the current DSH Web session, with Mac audio processing and streaming replies. [Deployment guide (中文)](docs/elder-voice.md) · [Acceptance results (中文)](docs/elder-voice-acceptance.md)
 
 DeepSeek Harness (DSH) plugins and tools for installing, running and managing [Forge](https://github.com/PhyAgentOS/forge) skills: Dora dataflows, node artifacts and Gateway Tool APIs.
 

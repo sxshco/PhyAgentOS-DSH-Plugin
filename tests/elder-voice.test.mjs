@@ -69,3 +69,21 @@ test('reconciles an externally stopped Dora process before opening the microphon
   assert.deepEqual(calls, ['forge_runtime_start', 'forge_tool_context', 'forge_runtime_stop',
     'forge_runtime_start', 'forge_tool_context'])
 })
+
+test('English sentence streaming preserves abbreviations and decimals across chunks and drops interrupted speech', async () => {
+  const {voice, start, frame, spoken, cancelled} = fixture()
+  start(1,'en','Change to English')
+  frame('a',4,'Dr. Lin kept 2.')
+  voice.stream({type:'chunk',attemptId:'a',index:2,chunk:{type:'text-delta',text:'5 yards. Your grandpa taught you.'}})
+  await voice.serial
+  assert.deepEqual(spoken.map(s => s.text), ['Dr. Lin kept 2.5 yards.'])
+  voice.stream({type:'end',attemptId:'a',outcome:{eventType:'assistant/message'}})
+  await voice.serial
+  assert.deepEqual(spoken.map(s => [s.language,s.sentence]), [['en',1],['en',2]])
+  start(2,'zh','换回普通话')
+  voice.stream({type:'chunk',attemptId:'a',index:3,chunk:{type:'text-delta',text:'Late audio.'}})
+  frame('b',5,'好。')
+  await voice.serial
+  assert.deepEqual(spoken.map(s => s.text), ['Dr. Lin kept 2.5 yards.','Your grandpa taught you.','好。'])
+  assert.equal(cancelled.length,1)
+})

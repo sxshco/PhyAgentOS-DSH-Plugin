@@ -4,7 +4,7 @@ from collections import deque
 from time import monotonic
 
 from engines import Bailian, SelfHosted
-from language import reply_language, speaking_rate
+from language import LANGUAGES, reply_language, requested_language, speaking_rate
 
 
 class Dialogue:
@@ -49,6 +49,10 @@ class Dialogue:
         backend = args["backend"]
         if backend not in self.engines:
             raise ValueError("请选择 selfhost 或 bailian")
+        self.supported = LANGUAGES[backend]
+        self.preference = args.get("language", "auto")
+        if self.preference != "auto" and self.preference not in self.supported:
+            raise ValueError("请选择当前语音后端提供的语言")
         self.engine = self.engines[backend]()
         self.session = session
         self.last_error = None
@@ -58,10 +62,14 @@ class Dialogue:
         self.next_final = 1
         self.opened = asyncio.Event()
         self.released = asyncio.Event()
-        self.language, self.rate = "zh", 1.0
+        self.language = "zh" if self.preference == "auto" else self.preference
+        self.rate = 1.0
         self.lease = monotonic()
         try:
-            await asyncio.wait_for(self.engine.check(), 15)
+            await asyncio.wait_for(self.engine.check(self.preference), 15)
+            self.supported = getattr(self.engine, "languages", self.supported)
+            if self.preference != "auto" and self.preference not in self.supported:
+                raise ValueError("当前语音服务未提供选定语种")
             if self.session != session or self.closing:
                 raise ValueError("语音会话已结束")
             self.device_requested = True
@@ -106,7 +114,7 @@ class Dialogue:
             self.turn = turn
             self.emit("speech_started")
             self.frames = asyncio.Queue(maxsize=1500)
-            self.task(self.transcribe(self.frames, turn))
+            self.task(self.transcribe(self.frames, turn, self.preference))
         if turn != self.turn or self.frames is None:
             return
         self.frames.put_nowait(data)
@@ -114,12 +122,12 @@ class Dialogue:
             self.frames.put_nowait(None)
             self.frames = None
 
-    async def transcribe(self, queue, turn):
+    async def transcribe(self, queue, turn, language):
         async def frames():
             while (chunk := await queue.get()) is not None:
                 yield chunk
         try:
-            result = await asyncio.wait_for(self.engine.recognize(frames()), 85)
+            result = await asyncio.wait_for(self.engine.recognize(frames(), language), 85)
             self.finals[turn] = result
         except Exception as error:
             self.finals[turn] = {}
@@ -131,7 +139,14 @@ class Dialogue:
             self.next_final += 1
             text = item.get("text", "").strip()
             if text:
-                self.language = reply_language(text, item.get("language"), self.language)
+                request = requested_language(text)
+                if request and request not in self.supported:
+                    route = "支持英语的局域网服务" if request == "en" else "百炼北京语音服务"
+                    self.emit("utterance_error", turn=number, message="切换该语言需要" + route)
+                    continue
+                if request:
+                    self.preference = request
+                self.language = reply_language(text, item.get("language"), self.language, self.preference, self.supported)
                 self.rate = speaking_rate(text, self.rate)
                 self.emit("transcript", turn=number, text=text, language=self.language,
                           emotion=item.get("emotion") or "")
@@ -141,7 +156,7 @@ class Dialogue:
         turn, sentence, text = args["turn"], args["sentence"], args["text"]
         if turn != self.turn or turn < 1 or not self.ready:
             return {"queued": False}
-        if not isinstance(text, str) or not 0 < len(text) <= 2000 or args["language"] not in {"zh", "yue"}:
+        if not isinstance(text, str) or not 0 < len(text) <= 2000 or args["language"] not in self.supported:
             raise ValueError("句子或语种无效")
         if type(sentence) is not int or sentence < 1:
             raise ValueError("句序号无效")

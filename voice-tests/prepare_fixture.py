@@ -15,11 +15,17 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("directory", type=Path)
     parser.add_argument("--first", choices=SAMPLES, default="zh")
+    parser.add_argument("--english-dialogue", action="store_true", help="四轮普通话与英语切换、插话、安静陪伴")
     opts = parser.parse_args()
     opts.directory.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory() as tmp:
-        for idx, language in enumerate([opts.first, "yue" if opts.first == "zh" else "zh"], 1):
-            voice, clauses = SAMPLES[language]
+        script = [SAMPLES[opts.first], SAMPLES["yue" if opts.first == "zh" else "zh"]]
+        if opts.english_dialogue:
+            script = [("Tingting", ["换英语。", "我今天在折纸风车。"]),
+                      ("Samantha", ["My grandpa taught me to make these pinwheels.", "I miss him today."]),
+                      ("Samantha", ["I’d like to sit quietly for a while."]),
+                      ("Samantha", ["Switch back to Mandarin."])]
+        for idx, (voice, clauses) in enumerate(script, 1):
             parts = []
             for clause in clauses:
                 source, target = Path(tmp) / "source.aiff", Path(tmp) / "clip.wav"
@@ -32,7 +38,7 @@ def main():
             with wave.open(str(opts.directory / f"{idx}.wav"), "wb") as wav:
                 wav.setparams((1, 2, 16000, 0, "NONE", "not compressed"))
                 wav.writeframes(bytes(14400).join(parts))  # 450 ms mid-sentence pause
-            print(idx, language, "".join(clauses))
+            print(idx, voice, "".join(clauses))
 
 
 if __name__ == "__main__":

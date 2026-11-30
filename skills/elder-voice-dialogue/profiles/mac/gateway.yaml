@@ -18,7 +18,7 @@ tools:
       operation: start
       semantics: action
       description: Open the Mac audio device for this voice session.
-      input_schema: {"type":"object","additionalProperties":false,"required":["session","backend"],"properties":{"session":{"type":"string","minLength":16,"maxLength":128},"backend":{"type":"string","enum":["selfhost","bailian"]}}}
+      input_schema: {"type":"object","additionalProperties":false,"required":["session","backend"],"properties":{"session":{"type":"string","minLength":16,"maxLength":128},"backend":{"type":"string","enum":["selfhost","bailian"]},"language":{"type":"string","enum":["auto","zh","yue","en","minnan","shandong"]}}}
     - tool_id: voice.read_events
       implementation_id: mac.voice
       endpoint_id: voice.dialogue
@@ -32,7 +32,7 @@ tools:
       operation: speak
       semantics: action
       description: Enqueue a numbered reply sentence for streaming playback.
-      input_schema: {"type":"object","additionalProperties":false,"required":["session","turn","sentence","text","language"],"properties":{"session":{"type":"string","minLength":16,"maxLength":128},"turn":{"type":"integer","minimum":1},"sentence":{"type":"integer","minimum":1},"text":{"type":"string","minLength":1,"maxLength":2000},"language":{"type":"string","enum":["zh","yue"]}}}
+      input_schema: {"type":"object","additionalProperties":false,"required":["session","turn","sentence","text","language"],"properties":{"session":{"type":"string","minLength":16,"maxLength":128},"turn":{"type":"integer","minimum":1},"sentence":{"type":"integer","minimum":1},"text":{"type":"string","minLength":1,"maxLength":2000},"language":{"type":"string","enum":["zh","yue","en","minnan","shandong"]}}}
     - tool_id: voice.stop
       implementation_id: mac.voice
       endpoint_id: voice.dialogue

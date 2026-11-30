@@ -13,13 +13,17 @@ import wave
 directory = Path(os.environ["ELDER_VOICE_FIXTURE"])
 clock = time.monotonic
 lock = threading.Lock()
-playing = threading.Event()
+
 done = threading.Event()
 audio = []
-for path in (directory / "1.wav", directory / "2.wav"):
+for path in sorted(directory.glob("[0-9]*.wav"), key=lambda p: int(p.stem)):
+    assert int(path.stem) == len(audio) + 1
     with wave.open(str(path), "rb") as wav:
         assert (wav.getnchannels(), wav.getsampwidth(), wav.getframerate()) == (1, 2, 16000)
         audio.append(wav.readframes(wav.getnframes()))
+
+
+playing = [threading.Event() for _ in audio]
 
 
 def trace(kind, **fields):
@@ -53,9 +57,9 @@ if path := os.getenv("ELDER_TEST_AUDIO_HELPER"):
 def capture():
     emit(type="ready")
     for turn, samples in enumerate(audio, 1):
-        if turn == 2 and not playing.wait(110):
+        if turn > 1 and not playing[turn-2].wait(110):
             return
-        if done.wait(0.4):
+        if done.wait(12 if turn == 4 and os.getenv("ELDER_TEST_QUIET") else .4):
             return
         trace("clip_start", turn=turn)
         for start in range(0, len(samples) + 64000, 1024):
@@ -89,8 +93,8 @@ for line in sys.stdin:
         if pair not in heard:
             heard.add(pair)
             trace("first_play", turn=pair[0], sentence=pair[1])
-        if pair[0] == 1:
-            playing.set()
+        if 1 <= pair[0] <= len(playing):
+            playing[pair[0]-1].set()
         scheduled = max(scheduled, clock()) + len(base64.b64decode(item["pcm"])) / 48000
         if item["last"] and speaker is None:
             fields = dict(type="played", turn=pair[0], sentence=pair[1])

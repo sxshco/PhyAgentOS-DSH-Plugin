@@ -5,6 +5,9 @@ window.__ModuleLoader__.load({id: 'dsh-elder-voice-dialogue', factory: require =
 
   function VoiceControls({sessionId, execute}) {
     const [backend, setBackend] = React.useState(() => localStorage.getItem('elder-voice.backend') === 'bailian' ? 'bailian' : 'selfhost')
+    const [language, setLanguage] = React.useState('auto')
+    const labels = {auto:'自动', zh:'普通话', yue:'粤语', en:'英语', minnan:'闽南语', shandong:'山东话'}
+    const languages = backend === 'selfhost' ? ['auto','zh','yue','en'] : ['auto','zh','yue','minnan','shandong']
     const [status, setStatus] = React.useState('')
     const [lease, setLease] = React.useState(null)
     const ref = React.useRef(null)
@@ -50,15 +53,17 @@ window.__ModuleLoader__.load({id: 'dsh-elder-voice-dialogue', factory: require =
       ref.current = item
       setLease(id)
       setStatus('连接中')
-      try { await execute('start ' + id + ' ' + backend); item.admitted = true }
+      try { await execute('start ' + id + ' ' + backend + ' ' + language); item.admitted = true }
       catch (error) {
         if (ref.current === item) { ref.current = null; setLease(null); setStatus(error.message) }
       }
     }
     return h('span', {style: {display: 'inline-flex', alignItems: 'center', gap: 6}},
       h('select', {value: backend, 'aria-label': '语音后端', disabled: !!lease, onChange: e => {
-        setBackend(e.target.value); localStorage.setItem('elder-voice.backend', e.target.value)
+        setBackend(e.target.value); setLanguage('auto'); localStorage.setItem('elder-voice.backend', e.target.value)
       }}, h('option', {value:'selfhost'}, '局域网语音'), h('option', {value:'bailian'}, '百炼语音')),
+      h('select', {value:language, 'aria-label':'对话语言', disabled:!!lease, onChange:e => setLanguage(e.target.value)},
+        languages.map(code => h('option', {key:code, value:code}, labels[code]))),
       h('button', {type:'button', onClick: toggle}, lease ? '结束陪伴' : '开始陪伴'),
       h('span', {role: 'status', 'aria-live':'polite'}, status))
   }

@@ -2,5 +2,5 @@
 <plist version="1.0"><dict>
 <key>CFBundleIdentifier</key><string>dev.sxshco.forge.elder-voice-audio</string>
 <key>CFBundleName</key><string>Forge 语音陪伴</string>
-<key>NSMicrophoneUsageDescription</key><string>在你开启的 DSH 陪伴会话中收听普通话和粤语，结束时释放麦克风。</string>
+<key>NSMicrophoneUsageDescription</key><string>在你开启的 DSH 陪伴会话中收听你的讲话，结束时释放麦克风。</string>
 </dict></plist>

@@ -17,9 +17,12 @@ import sherpa_onnx
 import soxr
 
 
+SPEAKERS = {"zh": "中文女", "yue": "粤语女", "en": "英文女"}
+
+
 class Speech(BaseModel):
     text: str = Field(min_length=1, max_length=2000)
-    language: Literal["zh", "yue"]
+    language: Literal["zh", "yue", "en"]
 
 
 @asynccontextmanager
@@ -36,8 +39,8 @@ async def lifespan(app):
         language="auto", use_itn=True, num_threads=4, provider="cpu")
     app.state.tts = AutoModel(model_dir=str(models / "cosyvoice"), fp16=True)
     voices = set(app.state.tts.list_available_spks())
-    if not {"中文女", "粤语女"} <= voices:
-        raise RuntimeError("模型缺少普通话或粤语预置音色")
+    if missing := set(SPEAKERS.values()) - voices:
+        raise RuntimeError("请安装所需预置音色 " + "、".join(sorted(missing)))
     app.state.asr_lock = asyncio.Lock()
     app.state.tts_lock = threading.Lock()
     yield
@@ -57,7 +60,7 @@ async def authenticate(request: Request, call_next):
 
 @app.get("/health")
 def health():
-    return {"ready": True, "languages": ["zh", "yue"], "asr": "SenseVoiceSmall", "tts": "CosyVoice-300M-SFT"}
+    return {"ready": True, "languages": list(SPEAKERS), "asr": "SenseVoiceSmall", "tts": "CosyVoice-300M-SFT"}
 
 
 @app.post("/asr")
@@ -103,7 +106,7 @@ async def synthesize(speech: Speech):
                     return
                 model = app.state.tts
                 resampler = soxr.ResampleStream(model.sample_rate, 24000, 1, dtype="float32")
-                voice = "粤语女" if speech.language == "yue" else "中文女"
+                voice = SPEAKERS[speech.language]
                 for result in model.inference_sft(speech.text, voice, stream=True):
                     if cancelled.is_set():
                         continue

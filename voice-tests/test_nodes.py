@@ -9,7 +9,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "skills/elder-voice
 from audio_device import AudioDevice
 from carrier import read_pcm, send_pcm
 from dialogue import Dialogue
-from language import reply_language, speaking_rate
+from language import requested_language, reply_language, speaking_rate
 from segment import Segmenter
 
 
@@ -30,6 +30,18 @@ class SignalTests(unittest.TestCase):
         self.assertEqual(reply_language("我挂住我阿妈。", "yue", "zh"), "yue")
         self.assertEqual(speaking_rate("講慢啲", 1.0), 0.82)
 
+    def test_multilingual_switches_and_sticky_short_answers(self):
+        for text, target in [("换英语，咱们接着聊。", "en"), ("咱们换闽南语聊。", "minnan"),
+                             ("咱换山东话聊吧。", "shandong"), ("Switch back to Mandarin.", "zh"),
+                             ("Can we switch to English?", "en"), ("請用粵語。", "yue")]:
+            self.assertEqual(requested_language(text), target)
+        self.assertIsNone(requested_language("My grandson speaks English."))
+        self.assertIsNone(requested_language("医生说英语很好。"))
+        self.assertIsNone(requested_language("我不想换英语。"))
+        self.assertEqual(reply_language("Okay.", "zh", "en"), "en")
+        self.assertEqual(reply_language("Grandpa made this.", "en", "zh"), "en")
+        self.assertEqual(speaking_rate("Please slow down.", 1), .82)
+
     def test_audiochunk_roundtrip_and_stale_playback(self):
         out = []
         node = SimpleNamespace(send_output=lambda *parts: out.append(parts))
@@ -46,11 +58,13 @@ class SignalTests(unittest.TestCase):
 class Engine:
     def __init__(self):
         self.release = asyncio.Event()
+        self.routes = []
 
-    async def check(self):
+    async def check(self, language="auto"):
         pass
 
-    async def recognize(self, frames):
+    async def recognize(self, frames, language="auto"):
+        self.routes.append(language)
         pcm = b"".join([p async for p in frames])
         if pcm == b"one":
             await self.release.wait()
@@ -94,6 +108,28 @@ class DialogueTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(read(self.d.serial), [])
         with self.assertRaises(ValueError):
             self.d.read_events({"session": "other", "after": 0})
+
+    async def test_switch_persists_for_recognition_reply_and_restart(self):
+        async def say(turn, text):
+            key = self.session["session"]
+            self.d.capture(key, turn, "start", text.encode())
+            self.d.capture(key, turn, "end", b"")
+            await asyncio.sleep(.02)
+            return self.d.events[-1]
+        self.assertEqual((await say(1, "换英语"))["language"], "en")
+        self.assertEqual((await say(2, "Okay"))["language"], "en")
+        self.assertEqual((await say(3, "Switch back to Mandarin"))["language"], "zh")
+        self.assertEqual((await say(4, "讲闽南语"))["type"], "utterance_error")
+        self.assertEqual(self.engine.routes, ["auto", "en", "en", "zh"])
+        await self.d.stop(self.session)
+        self.d.engines["bailian"] = lambda: self.engine
+        await self.d.start({**self.session, "backend":"bailian", "language":"minnan"})
+        self.assertEqual((await say(1, "阿母想看白花"))["language"], "minnan")
+        self.assertEqual((await say(2, "说山东话"))["language"], "shandong")
+        self.assertEqual((await say(3, "俺来包"))["language"], "shandong")
+        self.assertEqual(self.engine.routes[-3:], ["minnan", "minnan", "shandong"])
+        with self.assertRaises(ValueError):
+            self.d.speak({**self.session, "turn":3, "sentence":1, "text":"Hello", "language":"en"})
 
     async def test_playback_ids_interrupt_and_release(self):
         key = self.session["session"]

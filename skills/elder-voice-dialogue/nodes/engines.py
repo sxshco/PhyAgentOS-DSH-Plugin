@@ -7,8 +7,10 @@ import os
 import re
 from uuid import uuid4
 
+import dashscope_task
 import httpx
 from websockets.asyncio.client import connect
+from language import LANGUAGES
 
 
 class SelfHosted:
@@ -20,10 +22,15 @@ class SelfHosted:
         headers = {"Authorization": "Bearer " + token} if token else {}
         self.client = httpx.AsyncClient(base_url=address, headers=headers, timeout=60, trust_env=False)
 
-    async def check(self):
-        (await self.client.get("/health")).raise_for_status()
+    async def check(self, language="auto"):
+        response = await self.client.get("/health")
+        response.raise_for_status()
+        offered = response.json().get("languages", ["zh", "yue"])
+        self.languages = tuple(code for code in LANGUAGES["selfhost"] if code in offered)
+        if language == "en" and "en" not in self.languages:
+            raise ValueError("请升级局域网语音服务以使用英语音色")
 
-    async def recognize(self, frames):
+    async def recognize(self, frames, language="auto"):
         audio = bytearray()
         async for chunk in frames:
             audio.extend(chunk)
@@ -73,17 +80,27 @@ class Bailian:
             if not re.fullmatch(r"[a-zA-Z0-9-]+\.(cn-beijing|ap-southeast-1|cn-hongkong|us-east-1)\.maas\.aliyuncs\.com", dedicated):
                 raise ValueError("请使用百炼控制台提供的工作空间专属主机名")
             host = dedicated
-        self.url = "wss://" + host + "/api-ws/v1/realtime?model="
+        self.url = "wss://" + host + "/api-ws/v1/"
+        self.beijing = dedicated.endswith(".cn-beijing.maas.aliyuncs.com") if dedicated else region == "beijing"
+        self.languages = LANGUAGES["bailian"] if self.beijing else ("zh", "yue")
 
     def socket(self, model):
-        return connect(self.url + model, additional_headers=self.headers, open_timeout=12, close_timeout=2)
+        return connect(self.url + "realtime?model=" + model, additional_headers=self.headers, open_timeout=12, close_timeout=2)
+
+    def inference(self):
+        if not self.beijing:
+            raise ValueError("闽南语和山东话使用百炼北京业务空间")
+        return connect(self.url + "inference", additional_headers=self.headers, open_timeout=12, close_timeout=2)
 
     async def configure(self, ws, settings):
         await send(ws, "session.update", session=settings)
         while (await receive(ws))["type"] != "session.updated":
             pass
 
-    async def check(self):
+    async def check(self, language="auto"):
+        if language in dashscope_task.DIALECT_VOICES:
+            async with dashscope_task.asr_task(self.inference()):
+                return
         # Admission checks the credential before the Mac opens its microphone.
         async with self.socket("qwen3-asr-flash-realtime") as ws:
             await self.configure(ws, self.asr_settings())
@@ -93,7 +110,9 @@ class Bailian:
         return {"modalities": ["text"], "input_audio_format": "pcm", "sample_rate": 16000,
                 "input_audio_transcription": {}, "turn_detection": None}
 
-    async def recognize(self, frames):
+    async def recognize(self, frames, language="auto"):
+        if language in dashscope_task.DIALECT_VOICES:
+            return await dashscope_task.recognize(self.inference(), frames, language)
         async with self.socket("qwen3-asr-flash-realtime") as ws:
             await self.configure(ws, self.asr_settings())
             async for data in frames:
@@ -108,6 +127,10 @@ class Bailian:
                     raise RuntimeError("百炼转写失败")
 
     async def synthesize(self, text, language):
+        if language in dashscope_task.DIALECT_VOICES:
+            async for chunk in dashscope_task.synthesize(self.inference(), text, language):
+                yield chunk
+            return
         async with self.socket("qwen3-tts-flash-realtime") as ws:
             await self.configure(ws, {"mode": "commit", "voice": "Kiki" if language == "yue" else "Cherry",
                                       "response_format": "pcm", "sample_rate": 24000})
